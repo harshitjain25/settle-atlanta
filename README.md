@@ -32,24 +32,31 @@ Claude never answers a local fact from memory. Every task must cite a page read 
 ## Architecture
 
 ```mermaid
-flowchart TD
-    U["Newcomer in the browser"] -->|"message + conversation so far"| S
+flowchart LR
+    B["Browser<br/>app/static/index.html<br/>chat, governments card, timeline"]
 
-    subgraph APP["Settle Atlanta server: FastAPI, on Vercel or localhost"]
-        S["app/server.py<br/>chat stream, calendar file"] --> A["app/agent.py<br/>agent loop"]
+    subgraph APP["Settle Atlanta server (FastAPI, on Vercel or localhost)"]
+        direction TB
+        S["app/server.py<br/>chat stream, calendar file"]
+        A["app/agent.py<br/>agent loop"]
+        S <--> A
     end
 
-    A <-->|"messages and tool calls"| C["Claude API<br/>claude-sonnet-5-5"]
-    A -->|"tavily_research"| TR["Tavily research"]
-    A -->|"tavily_search"| TS["Tavily search"]
-    A -->|"tavily_extract"| TE["Tavily extract"]
-    TR --> W[("Official city, county, state<br/>and school-district websites")]
-    TS --> W
-    TE --> W
+    C["Claude API<br/>claude-sonnet-5-5"]
 
-    A -->|"profile, governments, plan, progress"| S
-    S -->|"live event stream"| P["app/static/index.html<br/>chat panel, governments card, timeline"]
-    P --> U
+    subgraph TAV["Tavily API"]
+        direction TB
+        TR["research<br/>which governments"]
+        TS["search<br/>find official pages"]
+        TE["extract<br/>read full pages"]
+    end
+
+    W[("Official city, county, state<br/>and school-district websites")]
+
+    B <-->|"message and conversation in,<br/>live events out"| S
+    A <-->|"messages and tool calls"| C
+    A -->|"lookups"| TAV
+    TAV --> W
 ```
 
 How one request flows:
