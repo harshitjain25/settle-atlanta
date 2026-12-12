@@ -29,17 +29,105 @@ In metro Atlanta, an "Atlanta" mailing address often isn't in the City of Atlant
 
 Claude never answers a local fact from memory. Every task must cite a page read through Tavily in that conversation; if a page doesn't state something, the task says "Not stated on the source".
 
-## Run it locally
+## Architecture
 
-You need [uv](https://docs.astral.sh/uv/), a Claude API key and a Tavily API key.
+```mermaid
+flowchart TD
+    U["Newcomer in the browser"] -->|"message + conversation so far"| S
 
-```bash
-uv sync
-cp .env.example .env    # paste ANTHROPIC_API_KEY and TAVILY_API_KEY
-uv run uvicorn app.server:app --reload --port 8000
+    subgraph APP["Settle Atlanta server: FastAPI, on Vercel or localhost"]
+        S["app/server.py<br/>chat stream, calendar file"] --> A["app/agent.py<br/>agent loop"]
+    end
+
+    A <-->|"messages and tool calls"| C["Claude API<br/>claude-sonnet-5-5"]
+    A -->|"tavily_research"| TR["Tavily research"]
+    A -->|"tavily_search"| TS["Tavily search"]
+    A -->|"tavily_extract"| TE["Tavily extract"]
+    TR --> W[("Official city, county, state<br/>and school-district websites")]
+    TS --> W
+    TE --> W
+
+    A -->|"profile, governments, plan, progress"| S
+    S -->|"live event stream"| P["app/static/index.html<br/>chat panel, governments card, timeline"]
+    P --> U
 ```
 
-Open http://localhost:8000. See [TESTING.md](TESTING.md) for an end-to-end test script.
+How one request flows:
+
+1. The page sends the user's message, plus the conversation so far, to `/api/chat`. The browser carries the conversation because the hosted server keeps no memory between requests.
+2. `app/agent.py` runs a loop with Claude. Claude either replies to the user or asks for a tool.
+3. Tavily tools do the web work. Research runs once, to work out the governments; search and extract run many times, several at once.
+4. Three app tools turn Claude's findings into structured data: `update_profile`, `set_jurisdiction` and `publish_plan`.
+5. The server streams each step to the page as it happens, so the user sees progress, then the governments card, then the timeline.
+
+## Install and run locally
+
+### What you need
+
+| Requirement | Notes |
+|---|---|
+| [uv](https://docs.astral.sh/uv/) | Installs Python 3.11+ and the dependencies for you. On macOS: `brew install uv` |
+| Claude API key | From the [Anthropic Console](https://console.anthropic.com/) |
+| Tavily API key | From [app.tavily.com](https://app.tavily.com/) |
+| Google Chrome | Optional. Only the experimental booking agent uses it |
+
+### Steps
+
+1. **Get the code.**
+
+   ```bash
+   git clone https://github.com/harshitjain25/welcome-desk-atl.git
+   cd welcome-desk-atl
+   ```
+
+2. **Install the dependencies.** This creates a `.venv` folder inside the project.
+
+   ```bash
+   uv sync
+   ```
+
+3. **Add your keys.** Copy the example file, then open `.env` and paste a value after `ANTHROPIC_API_KEY=` and `TAVILY_API_KEY=`. Leave `NEBIUS_API_KEY` empty. `.env` is ignored by Git.
+
+   ```bash
+   cp .env.example .env
+   ```
+
+4. **Start the server.**
+
+   ```bash
+   uv run uvicorn app.server:app --reload --port 8000
+   ```
+
+5. **Open the app** at http://localhost:8000 and click one of the examples, or describe your own move.
+
+### Check it works
+
+- The landing page shows the headline and a message box.
+- After you send a message with a move date, address and household, the plan area shows "Your governments" and then "Your first 30 days". A full plan takes about 90 seconds.
+- [TESTING.md](TESTING.md) has a complete end-to-end test script.
+
+### Troubleshooting
+
+| What you see | Fix |
+|---|---|
+| "Setup needed: add ANTHROPIC_API_KEY…" in the chat | A key is missing from `.env`. Paste it in and send the message again; no restart is needed |
+| "Claude rejected ANTHROPIC_API_KEY" or "Tavily rejected TAVILY_API_KEY" | The key is wrong or was copied with extra characters. Copy it again |
+| "This Claude API account has no credits yet" | Add credits in the Anthropic Console, or use a key from an account that has them |
+| `Address already in use` when starting | Something else is on port 8000. Use `--port 8001` and open http://localhost:8001 |
+| `uv: command not found` | Install uv, then open a new terminal window |
+
+### Deploy your own copy to Vercel
+
+The repo includes `vercel.json`, `api/index.py` and a slim `requirements.txt`.
+
+```bash
+npx vercel deploy --prod
+npx vercel env add ANTHROPIC_API_KEY production
+npx vercel env add TAVILY_API_KEY production
+npx vercel deploy --prod
+```
+
+Anyone with the link can then use the app on your API credits, so remove the keys when you no longer need it public.
 
 ## Layout
 
