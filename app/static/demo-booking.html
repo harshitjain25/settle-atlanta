@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice Tag Office — Book an appointment</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 34rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }
+  label { display: block; margin-top: 1rem; font-weight: 600; }
+  input, select { display: block; width: 100%; padding: .5rem; margin-top: .25rem; font: inherit; box-sizing: border-box; }
+  button { margin-top: 1.5rem; padding: .6rem 1.2rem; font: inherit; }
+  .note { background: #fef3c7; padding: .6rem .8rem; border-radius: .4rem; }
+</style>
+</head>
+<body>
+<h1>Practice Tag Office</h1>
+<p class="note">This is a practice page for Welcome Desk ATL. Nothing here books a real appointment.</p>
+
+<form id="form">
+  <label for="service">Service</label>
+  <select id="service" required>
+    <option value="">Choose a service</option>
+    <option>New resident title and tag</option>
+    <option>Tag renewal</option>
+  </select>
+
+  <label for="date">Date</label>
+  <input id="date" type="date" required>
+
+  <label for="time">Time</label>
+  <select id="time" required>
+    <option value="">Choose a time</option>
+    <option>9:00 AM</option><option>10:30 AM</option><option>1:00 PM</option><option>3:30 PM</option>
+  </select>
+
+  <label for="name">Full name</label>
+  <input id="name" required autocomplete="off">
+
+  <label for="email">Email</label>
+  <input id="email" type="email" required autocomplete="off">
+
+  <button type="submit">Confirm appointment</button>
+</form>
+
+<div id="done" hidden>
+  <h2>Appointment confirmed</h2>
+  <p id="details"></p>
+  <p>Confirmation number: <strong id="number"></strong></p>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  $('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    $('details').textContent = `${$('service').value} on ${$('date').value} at ${$('time').value} for ${$('name').value} (${$('email').value}).`;
+    $('number').textContent = 'PRACTICE-' + Math.floor(1000 + Math.random() * 9000);
+    $('form').hidden = true; $('done').hidden = false;
+  });
+</script>
+</body>
+</html>

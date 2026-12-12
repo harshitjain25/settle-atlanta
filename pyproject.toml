@@ -15,6 +15,9 @@ dependencies = [
     "rich>=15.0.0",
     "jupyterlab>=4.4",
     "ipykernel>=6.29",
+    "fastapi>=0.168.0",
+    "uvicorn>=0.56.0",
+    "playwright>=1.66.0",
 ]
 
 [tool.uv]

@@ -1,85 +1,64 @@
-# Tavily Agent Starter
+# Settle Atlanta
 
-A minimal starter repo for building AI agents with live web access via [Tavily](https://tavily.com).
+**The move-in desk for new Atlanta residents.** Tell it about your move and it works out which city, county and school district are yours, then builds a dated, sourced to-do list for your first 30 days.
 
-Every example runs the same agent two ways: without web access, then with Tavily search and extract tools wired in. The whole point is to give you a clean base you can clone, run in two minutes, and fork into whatever you're building.
+Built by Team Boomers (Amith Kumar Madhusoodhanan and Harshit Jain) at the Claude Community x Tavily Build Day, Atlanta. Track 1: City Hall Decoded.
 
-## Setup (10 minutes)
+- **Live app:** https://settle-atlanta.vercel.app
+- **Demo video:** [demo/settle-atlanta-demo.mp4](demo/settle-atlanta-demo.mp4)
 
-You need two keys and [uv](https://docs.astral.sh/uv/).
+## The local problem
 
-1. **Claude API key:** create one in the [Anthropic Console](https://console.anthropic.com/) → `ANTHROPIC_API_KEY`. At a Build Day, claim your event credits first with the link your host shares, then create the key in that same Console organization.
-2. **Tavily API key:** sign up free at [app.tavily.com](https://app.tavily.com/) → `TAVILY_API_KEY`. At a Build Day, redeem the event code your host gives you for extra credits.
-3. **Claude Code + the Tavily plugin** (optional, recommended): inside a Claude Code session run `/plugin install tavily --marketplace tavily-ai/skills`.
-4. **Clone and install:**
+In metro Atlanta, an "Atlanta" mailing address often isn't in the City of Atlanta. A newcomer can't easily tell which city, county and school district they belong to, yet those three decide where they transfer a license, register a car, enroll a child, start water service and register to vote, and some of those have 30-day deadlines.
 
-   ```bash
-   git clone https://github.com/lakshyaag-tavily/tavily-hackathon-starter
-   cd tavily-hackathon-starter
-   uv sync
-   cp .env.example .env    # paste both keys
-   ```
+## What it does
 
-5. **Smoke test:** you should see a cited answer.
+1. **Interviews you.** Describe your move in plain words. It asks follow-up questions until it knows the move date, address, household and vehicles.
+2. **Finds your governments.** City, county and school district, with a clear flag when the address is not in the City of Atlanta.
+3. **Builds your first 30 days.** Each task has the office, documents to bring, cost, deadline, a link to the official booking page, and the source it came from. Tasks appear only when they apply.
+4. **Exports to your calendar** and lets you tick tasks off.
 
-   ```bash
-   uv run quickstart/claude.py "What shipped in AI this week?"
-   ```
+## How Claude and Tavily power it
 
-No Claude credits yet? One working key per team is enough: pair with a teammate and tell your host.
+| | Role |
+|---|---|
+| **Claude** (`claude-sonnet-5-5`) | Runs the interview, decides what to look up, reads the pages, works out dates and order, writes the plan |
+| **Tavily research** | Weighs several sources to work out the city, county and school district for an address |
+| **Tavily search** | Finds the official pages for each task |
+| **Tavily extract** | Returns the full page text, so fees, documents and deadlines come from the source |
 
-`quickstart/claude.py`, the Deep Agents script and the notebook all run on Claude with just those two keys. Prefer [Nebius Token Factory](https://tokenfactory.nebius.com/)? Add `NEBIUS_API_KEY` and use `quickstart/agent.py` (Nebius only) or `--provider nebius`.
+Claude never answers a local fact from memory. Every task must cite a page read through Tavily in that conversation; if a page doesn't state something, the task says "Not stated on the source".
 
-## Where to start
+## Run it locally
 
-| Folder / File | What's inside | Best for |
-|---|---|---|
-| [`quickstart/`](quickstart/) | Plain Python tool-calling loops using `anthropic` (`claude.py`) or `openai` on Nebius (`agent.py`) + `tavily-python` | Dropping into FastAPI, Slack/Discord bots, or custom scripts without an agent framework |
-| [`langchain-deepagents/`](langchain-deepagents/) | Interactive Jupyter notebook (`tavily_agent.ipynb`) and CLI script (`agent.py`) built on [LangChain Deep Agents](https://docs.langchain.com/oss/python/deepagents/overview) | Multi-step planning, sub-agents, and live walkthroughs |
-| [`IDEAS.md`](IDEAS.md) | The Build Day challenge, three tracks with problem areas, and 6 API examples | Picking a track and scaffolding fast with your coding agent |
-
-More to try once `.env` is ready:
+You need [uv](https://docs.astral.sh/uv/), a Claude API key and a Tavily API key.
 
 ```bash
-# Claude + Tavily: the same question without web, then with Tavily
-uv run quickstart/claude.py --compare
-
-# LangChain Deep Agents on Claude (multi-step planning)
-uv run langchain-deepagents/agent.py
-uv run jupyter lab langchain-deepagents/tavily_agent.ipynb
-
-# Nebius Token Factory + Tavily (needs NEBIUS_API_KEY)
-uv run quickstart/agent.py --compare
+uv sync
+cp .env.example .env    # paste ANTHROPIC_API_KEY and TAVILY_API_KEY
+uv run uvicorn app.server:app --reload --port 8000
 ```
 
-## Using Tavily in your coding agent
+Open http://localhost:8000. See [TESTING.md](TESTING.md) for an end-to-end test script.
 
-This repo ships with [`.agents/skills/`](.agents/skills/), [`.mcp.json`](.mcp.json), [`AGENTS.md`](AGENTS.md), and [`CLAUDE.md`](CLAUDE.md), so coding agents already have Tavily SDK docs and MCP config when you open the project.
+## Layout
 
-If you want Tavily set up globally across your coding agents (Claude Code, Cursor, Codex):
+| Path | What it is |
+|---|---|
+| `app/agent.py` | The prompt, the Tavily tools and the loop that turns Claude's work into page updates |
+| `app/server.py` | FastAPI server: chat stream, calendar file, booking routes |
+| `app/static/index.html` | The single page (daisyUI, styled after shadcn/ui, light and dark mode) |
+| `app/booker.py` | Experimental booking agent that drives a local Chrome window; off in the hosted copy |
+| `api/index.py`, `vercel.json`, `requirements.txt` | Vercel hosting |
+| `quickstart/` | From the Tavily starter; the app reuses its Tavily tool definitions |
 
-```bash
-npx @tavily/cli init
+## Limits
 
-# On a remote/SSH VM without a local browser (use SSH port forwarding or set TAVILY_API_KEY):
-npx @tavily/cli init --no-browser
-```
+- It links to booking pages. The hosted app does not book for you or see open time slots.
+- With only a ZIP code or neighborhood, the governments answer is approximate and says so.
+- A plan takes about 90 seconds because every fact is read from a live page.
+- Facts come from the pages it read; confirm fees and deadlines with the office before relying on them.
 
-**Using Claude Code?** You can also install the official plugin directly inside a session to get the skills, hosted MCP server, and session hook together:
+## Credits
 
-```text
-/plugin install tavily --marketplace tavily-ai/skills
-```
-
-Or from the Anthropic marketplace: `claude plugin install tavily@claude-plugins-official`.
-
-**Want just the skills (or ready-made workflows)?** Browse [skills.tavily.com](https://skills.tavily.com) or install from the CLI:
-
-```bash
-npx skills add tavily-ai/skills -y
-npx skills add tavily-ai/official-workflows --skill tavily-competitor-analysis -y
-```
-
-## License
-
-[MIT](LICENSE)
+Started from the [Tavily hackathon starter](https://github.com/lakshyaag-tavily/tavily-hackathon-starter). [MIT](LICENSE).

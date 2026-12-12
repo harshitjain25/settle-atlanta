@@ -1,0 +1,6 @@
+# Slim set for hosting. Local development uses pyproject.toml (uv sync).
+anthropic>=0.49.0
+tavily-python>=0.7.0
+fastapi>=0.115
+python-dotenv>=1.0
+rich>=13.0

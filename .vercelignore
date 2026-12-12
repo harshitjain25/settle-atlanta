@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.venv
+.git
+.claude
+.agents
+langchain-deepagents
+demo
+pyproject.toml
+uv.lock
+skills-lock.json
+app/static/index.basic.html
+__pycache__

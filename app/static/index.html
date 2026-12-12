@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settle Atlanta</title>
+<link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+<script>
+  (function () {
+    var saved = null;
+    try { saved = localStorage.getItem('theme'); } catch (e) {}
+    var dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  })();
+</script>
+<link href="/static/vendor/daisyui.css" rel="stylesheet">
+<script src="/static/vendor/tailwind-browser.js"></script>
+<style>
+  /* Colours, radius and type follow shadcn/ui's zinc theme, mapped onto daisyUI's variables. */
+  html[data-theme="light"] {
+    color-scheme: light;
+    --color-base-100: #ffffff; --color-base-200: #f4f4f5; --color-base-300: #e4e4e7; --color-base-content: #09090b;
+    --color-primary: #18181b; --color-primary-content: #fafafa;
+    --color-secondary: #f4f4f5; --color-secondary-content: #18181b;
+    --color-accent: #d97706; --color-accent-content: #ffffff;
+    --color-neutral: #18181b; --color-neutral-content: #fafafa;
+    --color-info: #2563eb; --color-success: #16a34a; --color-warning: #f59e0b; --color-error: #ef4444;
+    --color-info-content: #ffffff; --color-success-content: #ffffff; --color-warning-content: #451a03; --color-error-content: #ffffff;
+    --muted: #71717a; --plan-bg: #f4f4f5; --chat-bg: #ffffff; --chat-head: #fafafa;
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --color-base-100: #09090b; --color-base-200: #18181b; --color-base-300: #27272a; --color-base-content: #fafafa;
+    --color-primary: #fafafa; --color-primary-content: #18181b;
+    --color-secondary: #27272a; --color-secondary-content: #fafafa;
+    --color-accent: #fbbf24; --color-accent-content: #451a03;
+    --color-neutral: #27272a; --color-neutral-content: #fafafa;
+    --color-info: #3b82f6; --color-success: #22c55e; --color-warning: #f59e0b; --color-error: #ef4444;
+    --color-info-content: #ffffff; --color-success-content: #052e16; --color-warning-content: #451a03; --color-error-content: #ffffff;
+    --muted: #a1a1aa; --plan-bg: #09090b; --chat-bg: #18181b; --chat-head: #1f1f23;
+  }
+  html {
+    --radius-box: 0.75rem; --radius-field: 0.5rem; --radius-selector: 0.375rem;
+    --depth: 0; --noise: 0; --border: 1px;
+  }
+  body { font-family: Geist, Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { letter-spacing: -0.025em; font-weight: 600; }
+  .muted { color: var(--muted); }
+  .accent { color: var(--color-accent); }
+  .btn { font-weight: 500; box-shadow: none; }
+  .badge { font-weight: 500; }
+  .chat-bubble a { text-decoration: underline; }
+  .chat-bubble { overflow-wrap: anywhere; }
+  html[data-theme="light"] .icon-moon, html[data-theme="dark"] .icon-sun { display: none; }
+  .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* The plan area and landing page sit on a dotted surface; the chat is a solid raised panel. */
+  .dots {
+    background-color: var(--plan-bg);
+    background-image: radial-gradient(circle, color-mix(in oklab, var(--color-base-content) 13%, transparent) 1px, transparent 1.5px);
+    background-size: 22px 22px;
+  }
+  .glow { background: radial-gradient(60% 55% at 50% 0%, color-mix(in oklab, var(--color-accent) 16%, transparent), transparent 70%); }
+  .panel { box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 8px 24px -12px rgb(0 0 0 / .18); }
+  textarea#hero-input, textarea#input { border: 0; outline: none; box-shadow: none; }
+  .chat-panel { background: var(--chat-bg); }
+  .chat-panel .chat-head { background: var(--chat-head); }
+  html[data-theme="dark"] .chat-panel .bg-base-200 { background: #27272a; }
+  #gov, #plan { transition: opacity .3s; }
+  .refreshing { opacity: .5; }
+  .task-done .task-body { opacity: .55; }
+  .task-done h3 { text-decoration: line-through; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes breathe { 50% { opacity: .35; } }
+    .refreshing { animation: breathe 1.6s ease-in-out infinite; }
+    @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    .rise { animation: rise .45s cubic-bezier(.2, .7, .2, 1) both; }
+  }
+</style>
+</head>
+<body class="h-screen flex flex-col bg-base-100 text-base-content">
+
+<header class="flex items-center h-14 border-b border-base-300 px-5 gap-3 shrink-0 bg-base-100 z-10">
+  <a href="/" class="flex items-center gap-3 flex-1 min-w-0 rounded-lg hover:opacity-80 transition-opacity" aria-label="Settle Atlanta: start over" title="Start over">
+  <svg class="shrink-0" width="32" height="32" viewBox="0 0 32 32" role="img" aria-label="Settle Atlanta logo">
+    <rect width="32" height="32" rx="7" fill="var(--color-primary)"/>
+    <path d="M16 5c-5 0-9 3.9-9 8.8C7 20.5 16 27 16 27s9-6.5 9-13.2C25 8.9 21 5 16 5z" fill="var(--color-primary-content)"/>
+    <path d="M11.2 14.2 16 9.8l4.8 4.4v4.6h-9.6z" fill="var(--color-primary)"/>
+    <rect x="14.8" y="15.4" width="2.4" height="3.4" rx=".4" fill="var(--color-primary-content)"/>
+  </svg>
+  <div class="min-w-0">
+    <h1 class="text-base leading-tight">Settle <span class="muted font-normal">Atlanta</span></h1>
+    <p class="text-xs muted truncate">Which governments are yours, and what they need from you in your first 30 days.</p>
+  </div>
+  </a>
+  <span class="badge badge-outline border-base-300 badge-sm max-sm:hidden">Live official sources</span>
+  <button id="theme" type="button" class="btn btn-ghost btn-sm btn-square border border-base-300" aria-label="Switch between light and dark mode">
+    <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+    <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+  </button>
+</header>
+
+<!-- Landing: one centred column with the message box as the hero -->
+<main id="landing" class="flex-1 overflow-y-auto dots">
+  <div class="glow">
+    <div class="max-w-3xl mx-auto px-5 pt-[9vh] pb-12 text-center">
+      <p class="badge badge-outline border-base-300 bg-base-100 rise">Moving to the Atlanta area</p>
+      <h2 class="text-5xl max-sm:text-3xl mt-5 leading-[1.08] rise" style="animation-delay:.05s">An “Atlanta” address <span class="accent">doesn't always mean</span> the City of Atlanta.</h2>
+      <p class="mt-5 text-lg muted max-w-2xl mx-auto rise" style="animation-delay:.1s">Your city, county and school district decide where you get a license, enroll a child, and start water service. Tell us about your move and we work out the rest.</p>
+
+      <form id="hero-form" class="panel mt-8 rounded-2xl border border-base-300 bg-base-100 p-3 text-left rise" style="animation-delay:.15s">
+        <textarea id="hero-input" rows="3" class="w-full resize-none bg-transparent outline-none px-2 pt-1 text-base placeholder:opacity-50" placeholder="When are you moving, where will you live, and who is coming with you?" aria-label="Describe your move"></textarea>
+        <div class="flex items-center justify-between gap-3 pt-1">
+          <span class="text-xs muted pl-2">Press Enter to send</span>
+          <button class="btn btn-primary btn-circle btn-sm" aria-label="Send">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </div>
+      </form>
+
+      <div class="mt-4 flex flex-wrap justify-center gap-2 rise" style="animation-delay:.2s">
+        <button type="button" class="btn btn-sm rounded-full bg-base-100 border border-base-300 hover:bg-base-200 font-normal" data-try="We're moving to Atlanta on January 15 — me, my partner and our 6-year-old, with one car.">Family of three, one car, moving January 15</button>
+        <button type="button" class="btn btn-sm rounded-full bg-base-100 border border-base-300 hover:bg-base-200 font-normal" data-try="Moving February 1 with my wife and our 8-year-old daughter, two cars, coming from Texas. Our new address is 6100 Roswell Rd NE, Atlanta, GA 30328.">An “Atlanta” address on Roswell Rd, 30328</button>
+      </div>
+
+      <div class="grid sm:grid-cols-3 gap-4 mt-12 text-left">
+        <div class="card bg-base-100 border border-base-300 rise" style="animation-delay:.25s"><div class="card-body p-5 gap-2">
+          <div class="w-9 h-9 rounded-lg bg-base-200 border border-base-300 grid place-items-center"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2l8 5H4z"/></svg></div>
+          <h3 class="text-base mt-1">Your governments</h3>
+          <p class="text-sm muted">The city, county and school district that serve your address.</p>
+        </div></div>
+        <div class="card bg-base-100 border border-base-300 rise" style="animation-delay:.3s"><div class="card-body p-5 gap-2">
+          <div class="w-9 h-9 rounded-lg bg-base-200 border border-base-300 grid place-items-center"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></svg></div>
+          <h3 class="text-base mt-1">Your first 30 days</h3>
+          <p class="text-sm muted">What to do, where, what to bring and by when, each with its official source.</p>
+        </div></div>
+        <div class="card bg-base-100 border border-base-300 rise" style="animation-delay:.35s"><div class="card-body p-5 gap-2">
+          <div class="w-9 h-9 rounded-lg bg-base-200 border border-base-300 grid place-items-center"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></div>
+          <h3 class="text-base mt-1">Book and remember</h3>
+          <p class="text-sm muted">Links to the official booking pages, and every deadline in your calendar.</p>
+        </div></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Working view: a raised chat panel on the left, the plan on a dotted surface on the right -->
+<main id="app" class="flex-1 min-h-0 grid lg:grid-cols-[minmax(340px,2fr)_3fr] dots max-lg:overflow-y-auto" hidden>
+
+  <section class="flex flex-col min-h-0 p-4 max-lg:h-[75vh]">
+    <div class="panel chat-panel flex-1 min-h-0 flex flex-col rounded-2xl border border-base-300 overflow-hidden">
+      <div class="chat-head flex items-center gap-2 px-4 h-11 border-b border-base-300 shrink-0">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span class="text-sm font-medium">Conversation</span>
+        <span class="ml-auto text-xs muted">Ask follow-ups any time</span>
+      </div>
+      <div id="log" class="flex-1 overflow-y-auto p-4"></div>
+
+      <div id="activity" class="mt-3 rounded-box bg-base-200 border border-base-300 p-3 text-sm" hidden>
+        <div class="flex items-center gap-2 font-medium">
+          <span class="loading loading-spinner loading-xs accent"></span>
+          <span id="activity-title">Working…</span>
+          <span id="activity-count" class="ml-auto text-xs muted"></span>
+        </div>
+        <ul id="activity-list" class="mt-2 space-y-1 text-xs muted"></ul>
+      </div>
+
+      <form id="form" class="flex items-end gap-2 p-3 border-t border-base-300">
+        <textarea id="input" rows="1" class="flex-1 resize-none bg-base-200 rounded-xl outline-none px-3 py-2.5 text-[15px] leading-snug placeholder:opacity-50 focus:ring-1 focus:ring-base-content/30" placeholder="Reply or ask a question…" aria-label="Message"></textarea>
+        <button id="send" class="btn btn-primary btn-circle" aria-label="Send">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <section class="lg:overflow-y-auto p-6 max-sm:p-4 lg:border-l border-base-300">
+    <div class="max-w-3xl mx-auto">
+      <div class="flex items-center gap-2 mb-4">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></svg>
+        <span class="text-sm font-medium">Your move-in plan</span>
+      </div>
+      <ul id="steps" class="steps steps-horizontal w-full text-xs mb-5">
+        <li class="step">About you</li>
+        <li class="step">Your governments</li>
+        <li class="step">Official lookups</li>
+        <li class="step">Your plan</li>
+      </ul>
+      <div id="chips" class="flex flex-wrap gap-2 mb-4"></div>
+      <div id="plan-loading" class="sticky top-0 z-10 -mx-2 px-2 py-2 mb-3 rounded-lg" style="background: var(--plan-bg)" hidden>
+        <div class="flex items-center gap-2 text-sm mb-2">
+          <span class="loading loading-spinner loading-xs accent"></span>
+          <span id="plan-loading-text">Working on your request…</span>
+        </div>
+        <progress class="progress progress-warning w-full h-1"></progress>
+      </div>
+      <div id="hint" class="rounded-box border border-dashed border-base-300 bg-base-100/60 p-6 text-sm muted text-center">Your governments and your first-30-days plan will appear here once we know your move date, address and household.</div>
+      <div id="gov"></div>
+      <div id="plan"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const sid = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+const $ = (id) => document.getElementById(id);
+const log = $('log'), input = $('input'), sendBtn = $('send');
+let convo = null, busy = false, phase = 0, searches = 0, reads = 0, govShown = false, planShown = false;
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k === 'class' ? node.className = v : node.setAttribute(k, v);
+  for (const c of children) if (c != null && c !== '') node.append(c);
+  return node;
+}
+const safeUrl = (u) => /^https?:\/\//i.test(u || '') ? u : null;
+function link(title, url, cls = 'link underline-offset-4') {
+  const href = safeUrl(url);
+  return href ? el('a', { href, target: '_blank', rel: 'noopener', class: cls }, title || href) : document.createTextNode(title || '');
+}
+function escapeHtml(s) { return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function miniMarkdown(text) {
+  return escapeHtml(text)
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>');
+}
+function scrollChat() { log.scrollTop = log.scrollHeight; }
+function addMsg(kind, text) {
+  const bubble = el('div', { class: 'chat-bubble text-[15px] ' + ({ user: 'chat-bubble-primary', error: 'chat-bubble-error', bot: 'bg-base-200 text-base-content' }[kind]) });
+  bubble.innerHTML = miniMarkdown(text);
+  const row = el('div', { class: 'rise chat ' + (kind === 'user' ? 'chat-end' : 'chat-start') });
+  if (kind !== 'user') row.append(el('div', { class: 'chat-header text-xs muted mb-1' }, 'Settle Atlanta'));
+  row.append(bubble);
+  const act = $('activity');
+  act.parentNode === log ? log.insertBefore(row, act) : log.append(row);
+  scrollChat();
+}
+
+function enterApp() {
+  $('landing').hidden = true;
+  $('app').hidden = false;
+}
+function setPhase(n) {
+  phase = Math.max(phase, n);
+  [...$('steps').children].forEach((li, i) => li.classList.toggle('step-primary', i < phase));
+}
+function skeletonCard(lines) {
+  return el('div', { class: 'card bg-base-100 border border-base-300 mb-4', 'data-skeleton': '1' }, el('div', { class: 'card-body p-5 gap-3' },
+    el('div', { class: 'skeleton h-5 w-40' }), ...Array.from({ length: lines }, (_, i) => el('div', { class: 'skeleton h-3 ' + (i % 2 ? 'w-2/3' : 'w-full') }))));
+}
+function showSkeletons() {
+  $('hint').hidden = true;
+  if (!govShown && !$('gov').children.length) $('gov').append(skeletonCard(3));
+  if (!planShown && !$('plan').children.length) $('plan').append(skeletonCard(4), skeletonCard(4), skeletonCard(4));
+}
+function clearSkeletons() {
+  document.querySelectorAll('[data-skeleton]').forEach((n) => n.remove());
+  if (!govShown && !planShown) $('hint').hidden = false;
+}
+function setBusy(on) {
+  busy = on; sendBtn.disabled = on;
+  $('activity').hidden = !on;
+  $('plan-loading').hidden = !on;
+  $('plan-loading-text').textContent = 'Working on your request…';
+  $('gov').classList.toggle('refreshing', on && govShown);
+  $('plan').classList.toggle('refreshing', on && planShown);
+  if (on) scrollChat();
+  if (on) { searches = 0; reads = 0; $('activity-list').replaceChildren(); $('activity-title').textContent = 'Thinking…'; $('activity-count').textContent = ''; }
+  else clearSkeletons();
+}
+function addActivity(text) {
+  if (text.startsWith('Searching') || text.startsWith('Researching')) searches++; else if (text.startsWith('Reading')) reads++;
+  if (searches || reads) { showSkeletons(); if (phase >= 2) setPhase(3); }
+  $('activity-title').textContent = phase >= 2 ? 'Checking official sources' : 'Working out your governments';
+  $('activity-count').textContent = `${searches} searches · ${reads} pages read`;
+  const list = $('activity-list');
+  list.append(el('li', { class: 'truncate rise' }, text));
+  while (list.children.length > 3) list.firstChild.remove();
+  $('plan-loading-text').textContent = `Checking official sources · ${searches} searches · ${reads} pages read`;
+  scrollChat();
+}
+
+const LABELS = { move_date: 'Move date', address: 'Moving to', household: 'Household', cars: 'Vehicles', origin: 'From' };
+function renderProfile(profile) {
+  setPhase(1);
+  $('chips').replaceChildren(...Object.entries(LABELS).filter(([k]) => profile[k])
+    .map(([k, label]) => el('span', { class: 'badge badge-outline border-base-300 bg-base-100 h-auto py-1' }, el('span', { class: 'muted mr-1' }, label + ':'), profile[k])));
+}
+function renderJurisdiction(j) {
+  setPhase(2); govShown = true; $('hint').hidden = true;
+  const stat = (label, value) => el('div', { class: 'stat px-5 py-4' },
+    el('div', { class: 'stat-title' }, label), el('div', { class: 'text-xl font-semibold tracking-tight whitespace-normal leading-snug' }, value || 'Unknown'));
+  const inCity = !!j.in_city_of_atlanta;
+  $('gov').replaceChildren(el('div', { class: 'rise card bg-base-100 border border-base-300 mb-6' }, el('div', { class: 'card-body p-5 gap-4' },
+    el('div', { class: 'flex items-center justify-between gap-3 flex-wrap' },
+      el('h2', { class: 'text-xl' }, 'Your governments'),
+      el('span', { class: 'badge ' + (inCity ? 'badge-success' : 'badge-warning') }, inCity ? 'Inside the City of Atlanta' : 'Not in the City of Atlanta')),
+    el('div', { class: 'stats stats-vertical sm:stats-horizontal bg-base-200 w-full shadow-none' },
+      stat('City', j.city), stat('County', j.county), stat('School district', j.school_district)),
+    el('div', { role: 'alert', class: 'alert alert-soft ' + (inCity ? 'alert-success' : 'alert-warning') }, el('span', { class: 'text-base-content' }, j.note || '')),
+    el('div', { class: 'text-xs muted flex flex-wrap gap-x-4 gap-y-1' }, 'Sources:', ...(j.sources || []).map((s) => link(s.title, s.url))))));
+}
+
+function calendarButton(tasks) {
+  const btn = el('button', { type: 'button', class: 'btn btn-sm bg-base-100 border border-base-300 hover:bg-base-200' }, 'Add to calendar');
+  btn.addEventListener('click', async () => {
+    try {
+      const res = await fetch('/api/plan.ics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tasks }) });
+      if (!res.ok) throw new Error('Server returned ' + res.status);
+      const url = URL.createObjectURL(await res.blob());
+      const a = el('a', { href: url, download: 'settle-atlanta.ics' });
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (err) { addMsg('error', 'Could not build the calendar file (' + err.message + ').'); }
+  });
+  return btn;
+}
+const CATEGORY = { license_vehicle: 'License & vehicle', schools: 'Schools', water_trash: 'Water & trash', voting: 'Voting', other: 'Other' };
+function renderPlan(plan, calendarHref) {
+  setPhase(4); planShown = true; $('hint').hidden = true;
+  const tasks = [...(plan.tasks || [])].sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)));
+  const done = new Set();
+  const count = el('span', { class: 'text-sm muted whitespace-nowrap' });
+  const bar = el('progress', { class: 'progress progress-warning flex-1', max: String(tasks.length || 1), value: '0' });
+  const refresh = () => { count.textContent = `${done.size} of ${tasks.length} done`; bar.value = done.size; };
+
+  const items = tasks.map((t, i) => {
+    const d = new Date(t.due_date + 'T12:00:00'), valid = !isNaN(d);
+    const rows = el('dl', { class: 'grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-2 text-sm' });
+    const row = (label, value) => { if (value) rows.append(el('dt', { class: 'muted' }, label), el('dd', {}, value)); };
+    row('Where', t.where);
+    if (t.documents && t.documents.length) row('Bring', el('div', { class: 'flex flex-col gap-1' }, ...t.documents.map((x) =>
+      el('label', { class: 'flex items-start gap-2 cursor-pointer' }, el('input', { type: 'checkbox', class: 'checkbox checkbox-xs mt-0.5' }), el('span', {}, x)))));
+    row('Cost', t.cost);
+    row('Phone', t.phone);
+    row('Visit', t.appointment);
+    const book = safeUrl(t.booking_url) ? link('Book or start online ↗', t.booking_url, 'btn btn-primary btn-sm') : null;
+
+    const tick = el('input', { type: 'checkbox', class: 'checkbox checkbox-warning checkbox-sm rounded-full bg-base-100', 'aria-label': 'Mark done: ' + t.title });
+    const item = el('li', { class: 'rise relative pl-8', style: `animation-delay:${i * 0.07}s` },
+      el('span', { class: 'absolute left-0 top-5 -translate-x-1/2 grid place-items-center bg-[var(--plan-bg)] py-1' }, tick),
+      el('article', { class: 'card bg-base-100 border border-base-300' }, el('div', { class: 'task-body card-body p-5 gap-3 transition-opacity' },
+        el('div', { class: 'flex items-center gap-2 flex-wrap' },
+          el('span', { class: 'text-sm font-semibold accent' }, valid ? d.toLocaleString('en-US', { month: 'short', day: 'numeric' }) : 'No date'),
+          el('span', { class: 'badge badge-outline border-base-300 badge-sm' }, CATEGORY[t.category] || 'Other'),
+          el('span', { class: 'text-xs muted' }, t.deadline_note || '')),
+        el('h3', { class: 'text-lg leading-snug' }, t.title),
+        el('p', { class: 'text-sm' }, t.what), rows,
+        el('div', { class: 'flex items-center gap-4 flex-wrap pt-1' }, book,
+          el('span', { class: 'text-xs muted' }, 'Source: ', link(t.source_title, t.source_url))))));
+    tick.addEventListener('change', () => {
+      tick.checked ? done.add(i) : done.delete(i);
+      item.classList.toggle('task-done', tick.checked);
+      refresh();
+    });
+    return item;
+  });
+
+  refresh();
+  $('plan').replaceChildren(
+    el('div', { class: 'rise flex items-center justify-between gap-3 flex-wrap mb-2' },
+      el('h2', { class: 'text-2xl' }, 'Your first 30 days'),
+      calendarButton(tasks)),
+    el('div', { class: 'rise flex items-center gap-3 mb-5' }, count, bar),
+    el('ol', { class: 'relative ml-3 border-l border-base-300 flex flex-col gap-4 pb-10' }, ...items));
+}
+
+function handle(ev) {
+  if (ev.type === 'state') convo = ev.state;
+  else if (ev.type === 'status') addActivity(ev.text);
+  else if (ev.type === 'message') addMsg('bot', ev.text);
+  else if (ev.type === 'error') addMsg('error', ev.text);
+  else if (ev.type === 'profile') renderProfile(ev.profile);
+  else if (ev.type === 'jurisdiction') renderJurisdiction(ev.jurisdiction);
+  else if (ev.type === 'plan') renderPlan(ev.plan, '/api/plan.ics?session_id=' + encodeURIComponent(sid));
+}
+
+async function send(text) {
+  text = text.trim();
+  if (!text || busy) return;
+  enterApp();
+  addMsg('user', text);
+  input.value = '';
+  setBusy(true);
+  try {
+    const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: sid, message: text, state: convo }) });
+    if (!res.ok || !res.body) throw new Error('Server returned ' + res.status);
+    const reader = res.body.getReader(), decoder = new TextDecoder();
+    let buffer = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let i;
+      while ((i = buffer.indexOf('\n\n')) >= 0) {
+        const chunk = buffer.slice(0, i); buffer = buffer.slice(i + 2);
+        if (chunk.startsWith('data: ')) handle(JSON.parse(chunk.slice(6)));
+      }
+    }
+  } catch (err) {
+    addMsg('error', 'Could not reach Settle Atlanta (' + err.message + '). Check your connection and try again.');
+  }
+  setBusy(false);
+  input.focus();
+}
+
+$('theme').addEventListener('click', () => {
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try { localStorage.setItem('theme', next); } catch (e) {}
+});
+function wire(form, field) {
+  form.addEventListener('submit', (e) => { e.preventDefault(); send(field.value); field.value = ''; });
+  field.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+}
+wire($('form'), input);
+wire($('hero-form'), $('hero-input'));
+document.querySelectorAll('[data-try]').forEach((b) => b.addEventListener('click', () => send(b.dataset.try)));
+
+addMsg('bot', "Welcome! Tell me about your move: **when** you're arriving, **where** you'll live, and **who** is coming with you. I'll work out which city, county and school district are yours and what each one needs from you.");
+log.append($('activity'));
+$('hero-input').focus();
+
+if (new URLSearchParams(location.search).has('demo')) {
+  enterApp();
+  fetch('/api/last_plan').then((r) => r.ok ? r.json() : null).then((saved) => {
+    if (!saved) return addMsg('error', 'No saved plan yet. Finish one conversation first.');
+    if (saved.profile) renderProfile(saved.profile);
+    if (saved.jurisdiction) renderJurisdiction(saved.jurisdiction);
+    if (saved.plan) renderPlan(saved.plan, '/api/plan.ics');
+    addMsg('bot', 'Showing the most recent saved plan.');
+  });
+}
+</script>
+</body>
+</html>
