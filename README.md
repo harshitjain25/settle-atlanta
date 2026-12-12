@@ -83,8 +83,8 @@ How one request flows:
 1. **Get the code.**
 
    ```bash
-   git clone https://github.com/harshitjain25/welcome-desk-atl.git
-   cd welcome-desk-atl
+   git clone https://github.com/harshitjain25/settle-atlanta.git
+   cd settle-atlanta
    ```
 
 2. **Install the dependencies.** This creates a `.venv` folder inside the project.

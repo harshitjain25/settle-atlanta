@@ -1,7 +1,7 @@
 [project]
-name = "tavily-agent-starter"
+name = "settle-atlanta"
 version = "0.1.0"
-description = "Starter pack for building web-connected agents with Tavily."
+description = "A move-in assistant for new Atlanta residents, built with Claude and Tavily."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
